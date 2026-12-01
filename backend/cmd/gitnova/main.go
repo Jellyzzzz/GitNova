@@ -17,11 +17,14 @@ import (
 	"time"
 
 	"github.com/Jellyzzzz/GitNova/backend/internal/database"
+	"github.com/Jellyzzzz/GitNova/backend/internal/envfile"
+	"github.com/Jellyzzzz/GitNova/backend/internal/githttp"
 	"github.com/Jellyzzzz/GitNova/backend/internal/gitstorage"
 	"github.com/Jellyzzzz/GitNova/backend/internal/gittransport"
 	"github.com/Jellyzzzz/GitNova/backend/internal/httpapi"
 	"github.com/Jellyzzzz/GitNova/backend/internal/identity"
 	"github.com/Jellyzzzz/GitNova/backend/internal/mailer"
+	"github.com/Jellyzzzz/GitNova/backend/internal/pat"
 	mysqlstore "github.com/Jellyzzzz/GitNova/backend/internal/persistence/mysql"
 	redisstore "github.com/Jellyzzzz/GitNova/backend/internal/persistence/redis"
 	"github.com/Jellyzzzz/GitNova/backend/internal/repository"
@@ -29,6 +32,11 @@ import (
 )
 
 func main() {
+	// Local development keeps its DSN and friends in .env.local.
+	// Loading it here means "go run ./cmd/gitnova" works without sourcing it first.
+	if _, err := envfile.LoadDefault(); err != nil {
+		log.Printf("load env file: %v", err)
+	}
 	if err := run(); err != nil {
 		log.Print(err)
 		os.Exit(1)
@@ -146,6 +154,17 @@ func run() error {
 		userStore,
 		sessionStore,
 	)
+	patStore := mysqlstore.NewPATStore(db)
+	patService := pat.NewService(
+		patStore,
+		userStore,
+	)
+	gitHandler := githttp.NewHandler(
+		userStore,
+		repositoryStore,
+		patService,
+		transport,
+	)
 
 	mux := http.NewServeMux()
 
@@ -165,12 +184,18 @@ func run() error {
 		loginService,
 		secureCookie,
 	)
+	httpapi.MountPATRoutes(
+		apiRouter,
+		patService,
+		loginService,
+		secureCookie,
+	)
 
 	mux.Handle("/api/", apiRouter)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	mux.Handle("/git/100.git/", transport.ReadOnlyRepository("100"))
+	mux.Handle("/git/", gitHandler)
 
 	addr := os.Getenv("GITNOVA_ADDR")
 	if addr == "" {

@@ -8,10 +8,14 @@ import (
 	"time"
 
 	"github.com/Jellyzzzz/GitNova/backend/internal/database"
+	"github.com/Jellyzzzz/GitNova/backend/internal/envfile"
 	"github.com/Jellyzzzz/GitNova/backend/internal/identity"
 )
 
 func main() {
+	if _, err := envfile.LoadDefault(); err != nil {
+		log.Printf("load env file: %v", err)
+	}
 	dsn := os.Getenv("GITNOVA_MYSQL_DSN")
 	if dsn == "" {
 		log.Fatal("GITNOVA_MYSQL_DSN is not set")

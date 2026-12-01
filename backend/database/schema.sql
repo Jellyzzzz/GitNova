@@ -4,7 +4,7 @@ CREATE DATABASE IF NOT EXISTS gitnova_go_dev
 
 USE gitnova_go_dev;
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id BIGINT NOT NULL AUTO_INCREMENT,
 
     username VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE users (
     UNIQUE KEY uk_users_email (email)
 ) ENGINE=InnoDB;
 
-CREATE TABLE repositories (
+CREATE TABLE IF NOT EXISTS repositories (
     id CHAR(36)
     CHARACTER SET ascii
     COLLATE ascii_bin
@@ -47,8 +47,6 @@ CREATE TABLE repositories (
     created_at DATETIME(6)
         NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-    ready_at DATETIME(6) NULL,
-
     PRIMARY KEY (id),
 
     UNIQUE KEY uk_repositories_owner_name (
@@ -60,3 +58,19 @@ CREATE TABLE repositories (
         FOREIGN KEY (owner_id)
         REFERENCES users(id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS personal_access_tokens (
+    id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    scope ENUM('read', 'write') NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    expires_at DATETIME(6) NOT NULL,
+    revoked_at DATETIME(6) NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_pat_token_hash (token_hash),
+    KEY ix_pat_user (user_id),
+    CONSTRAINT fk_pat_user FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB;
+
